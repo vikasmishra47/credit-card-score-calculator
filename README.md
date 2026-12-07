@@ -1,22 +1,83 @@
 # Credit Score Analysis Tool
 
-A local credit-score workspace: register users, record scores, and review history through a React UI backed by three Spring Boot services.
+[![CI](https://github.com/vikasmishra47/credit-card-score-calculator/actions/workflows/ci.yml/badge.svg)](https://github.com/vikasmishra47/credit-card-score-calculator/actions/workflows/ci.yml)
+[![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)](https://adoptium.net/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.0-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
+[![Spring Cloud Gateway](https://img.shields.io/badge/Spring%20Cloud%20Gateway-4.1.2-6DB33F?logo=spring&logoColor=white)](https://spring.io/projects/spring-cloud-gateway)
+[![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white)](https://www.mysql.com/)
+[![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)](https://redis.io/)
+[![Kafka](https://img.shields.io/badge/Apache%20Kafka-3.8.0-231F20?logo=apachekafka&logoColor=white)](https://kafka.apache.org/)
+[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+A local credit-score workspace: register users, record scores, and review history through a React UI backed by three Spring Boot microservices.
 
 The browser talks only to Spring Cloud Gateway. The gateway forwards user calls to the user service and score calls to the credit service. MySQL stores accounts and scores. Redis caches a score after it is recorded. Kafka receives a notification when a score is read through the email lookup path.
 
+## Architecture
+
+```mermaid
+flowchart TB
+    UI["React + Vite UI (:5173)"] -->|"/users/** & /score/**"| GW["Spring Cloud Gateway (:8080)"]
+    GW -->|"/users/**"| USERMS["User Service - userms (:8082)<br/>Auth, BCrypt, JWT"]
+    GW -->|"/score/**"| CREDIT["Credit Service (:8081)<br/>Scoring, History, Cron, Mail"]
+    CREDIT -->|"WebClient GET /users/{id}"| USERMS
+    USERMS --> DB1[("MySQL: userms.users")]
+    CREDIT --> DB2[("MySQL: creditdb.credit_scores")]
+    CREDIT --> REDIS[("Redis 7 Cache")]
+    CREDIT --> KAFKA[["Apache Kafka<br/>topic: credit-score-updates"]]
 ```
-Browser (http://localhost:5173)
-        |
-        |  /users/**   and   /score/**
-        v
-Spring Cloud Gateway  :8080
-        |                         |
-        | /users/**               | /score/**
-        v                         v
-User service (userms) :8082     Credit service :8081
-        |                         |        |        |
-        v                         v        v        v
-MySQL database userms      MySQL creditdb  Redis   Kafka
+
+## Request & Event Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User (React UI)
+    participant GW as Cloud Gateway (:8080)
+    participant US as userms (:8082)
+    participant CS as credit (:8081)
+    participant R as Redis (:6379)
+    participant DB as MySQL (:3306)
+    participant K as Kafka (:9092)
+
+    U->>GW: POST /users/login?username=...&password=...
+    GW->>US: Forward login request
+    US->>DB: Verify BCrypt password
+    US-->>U: 200 OK + Authorization: Bearer JWT (10m)
+
+    U->>GW: POST /score/calculate (Bearer JWT)
+    GW->>CS: Forward score payload
+    CS->>US: GET /users/{userId} (resolve email)
+    US-->>CS: user email
+    CS->>R: Cache latest CreditScore by email
+    CS->>DB: Insert row into credit_scores
+    CS-->>U: 200 OK (saved CreditScoreDTO)
+
+    Note over CS,K: Reading via email path publishes event to credit-score-updates topic
+    CS->>K: Publish NotificationDTO
+```
+
+## Database Schema
+
+```mermaid
+erDiagram
+    USERS {
+        BIGINT id PK
+        VARCHAR username
+        VARCHAR password
+        VARCHAR email
+        VARCHAR role
+    }
+    CREDIT_SCORES {
+        INT id PK
+        INT user_id FK
+        VARCHAR email_id
+        BIGINT score
+        VARCHAR date
+        DATETIME last_updated
+    }
+    USERS ||--o{ CREDIT_SCORES : "referenced by user_id & email"
 ```
 
 ## What you can do
@@ -399,4 +460,4 @@ docker compose down
 
 ## License
 
-No license file is included in this repository. Add one before you publish the project for others to reuse.
+This project is licensed under the [MIT License](LICENSE).

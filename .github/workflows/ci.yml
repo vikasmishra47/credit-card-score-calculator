@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  backend-build:
+    name: Build Java Microservices
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Install userms (shared dependency com.claim:demo)
+        working-directory: userms/userms
+        run: chmod +x mvnw && ./mvnw -B install -DskipTests
+
+      - name: Compile credit service
+        working-directory: credit/credit
+        run: chmod +x mvnw && ./mvnw -B test-compile
+
+      - name: Compile cloudgateway service
+        working-directory: cloudgateway/cloudgateway
+        run: chmod +x mvnw && ./mvnw -B test-compile
+
+  frontend-build:
+    name: Build React UI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: credit-ui/package-lock.json
+
+      - name: Install and build credit-ui
+        working-directory: credit-ui
+        run: npm ci && npm run build
