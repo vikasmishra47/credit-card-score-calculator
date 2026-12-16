@@ -20,17 +20,17 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Install userms (shared dependency com.claim:demo)
+      - name: Install and test userms (shared dependency com.claim:demo)
         working-directory: userms/userms
-        run: chmod +x mvnw && ./mvnw -B install -DskipTests
+        run: chmod +x mvnw && ./mvnw -B install
 
-      - name: Compile credit service
+      - name: Test credit service
         working-directory: credit/credit
-        run: chmod +x mvnw && ./mvnw -B test-compile
+        run: chmod +x mvnw && ./mvnw -B test
 
-      - name: Compile cloudgateway service
+      - name: Test cloudgateway service
         working-directory: cloudgateway/cloudgateway
-        run: chmod +x mvnw && ./mvnw -B test-compile
+        run: chmod +x mvnw && ./mvnw -B test
 
   frontend-build:
     name: Build React UI

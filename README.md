@@ -361,6 +361,10 @@ History comes back as a list of `{ "userId", "scores": [{ "score", "date" }] }`.
 
 Call these paths on the gateway (`http://localhost:8080`) or through the UI proxy.
 
+Interactive **Swagger / OpenAPI** docs are also exposed when each service is running:
+- **User service (`userms`):** `http://localhost:8082/swagger-ui.html` (`/v3/api-docs`)
+- **Credit service (`credit`):** `http://localhost:8081/swagger-ui.html` (`/v3/api-docs`)
+
 ### Users
 
 | Method | Path | Body / query | Result |
